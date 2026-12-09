@@ -15,4 +15,23 @@ describe "Markdown.Highlight" do
     assert(html.contains?("<span class=\"tok-keyword\">capability</span>"))
     assert(html.contains?("<span class=\"tok-keyword\">final</span>"))
   end
+
+  it "colors async, starting and stopping as keywords only in serving positions" do
+    let html = Markdown.Highlight.highlight("serving Wall do\n  async slot restock do\n  end\n  foul async slot drink do\n  end\n  starting do\n  end\n  stopping(cause) = ()\nend\nlet async = 1\nlet starting = async")
+    assert(html.contains?("<span class=\"tok-keyword\">async</span> <span class=\"tok-keyword\">slot</span> restock"))
+    assert(html.contains?("<span class=\"tok-keyword\">foul</span> <span class=\"tok-keyword\">async</span>"))
+    assert(html.contains?("<span class=\"tok-keyword\">starting</span> <span class=\"tok-keyword\">do</span>"))
+    assert(html.contains?("<span class=\"tok-keyword\">stopping</span><span class=\"tok-punct\">(</span>"))
+    assert(html.contains?("<span class=\"tok-keyword\">let</span> async <span class=\"tok-op\">=</span>"))
+    assert(html.contains?("<span class=\"tok-keyword\">let</span> starting <span class=\"tok-op\">=</span> async"))
+  end
+
+  it "colors a keyword-like word after a dot as a function" do
+    let html = Markdown.Highlight.highlight("xs.into(f)\nStream.from(1)\nself.after(d)\nr.try\nDate.Weekday.Monday")
+    assert(html.contains?("<span class=\"tok-method\">into</span>"))
+    assert(html.contains?("<span class=\"tok-method\">from</span>"))
+    assert(html.contains?("<span class=\"tok-method\">after</span>"))
+    assert(html.contains?("<span class=\"tok-keyword\">try</span>"))
+    assert(html.contains?("<span class=\"tok-type\">Monday</span>"))
+  end
 end

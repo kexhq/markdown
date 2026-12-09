@@ -189,12 +189,52 @@ module Markdown.Highlight do
     let word = textOf(span)
     let rest = cs.drop(span.count)
     let prevDot = previousIsDot(out)
-    let nextCh = rest.dropWhile { |ch| ch == ' ' || ch.codepoint == 9 }.first.or(' ')
-    let cls = classifyWord(word, prevDot, nextCh)
+    let after = rest.dropWhile { |ch| ch == ' ' || ch.codepoint == 9 }
+    let nextCh = after.first.or(' ')
+    let nextWord = textOf(after.takeWhile { |ch| identChar?(ch) })
+    let cls = if servingKeyword?(word, out, nextCh, nextWord) then "keyword" else classifyWord(word, prevDot, nextCh) end
     return ([Tok { cls: cls, text: word }], rest)
   end
 
+  # `async` before `slot`, and the `starting` and `stopping` hooks before
+  # their body or parameters, are keywords only at the start of a line in a
+  # serving body (optionally after `foul`). Anywhere else they are names.
+  foul servingKeyword?(word: String, out: [Tok], nextCh: Char, nextWord: String) -> Bool do
+    if word == "async"
+      return nextWord == "slot" && lineStart?(out, true)
+    end
+    if word == "starting" || word == "stopping"
+      return (nextWord == "do" || nextCh == '(' || nextCh == '=') && lineStart?(out, true)
+    end
+    return false
+  end
+
+  # Whether only blanks (and, if allowed, one `foul`) stand between the start
+  # of the line and here. out is newest-first.
+  foul lineStart?(out: [Tok], allowFoul: Bool) -> Bool do
+    match out.first do
+      None => return true
+      Just(t) => do
+        if t.text.contains?("\n")
+          return true
+        end
+        if t.cls == "plain" && t.text.trim.empty?
+          return lineStart?(out.drop(1), allowFoul)
+        end
+        if allowFoul && t.text == "foul"
+          return lineStart?(out.drop(1), false)
+        end
+        return false
+      end
+    end
+  end
+
   foul classifyWord(word: String, prevDot: Bool, nextCh: Char) -> String do
+    # After a dot a word is a function name, even one spelled like a keyword:
+    # `.into`, `Stream.from`, `self.after`. `.try` stays a keyword.
+    if prevDot && word != "try" && !word.first.or('a').upper?
+      return "method"
+    end
     if keywords().contains?(word)
       return "keyword"
     end
@@ -238,7 +278,7 @@ module Markdown.Highlight do
       return ([Tok { cls: "op", text: two }], cs.drop(2))
     end
     let c = cs.first.or(' ')
-    if "+-*/%<>!=&|~?:.".chars.contains?(c)
+    if "+-*/%^<>!=&|~?:.".chars.contains?(c)
       return ([Tok { cls: "op", text: c.string }], cs.drop(1))
     end
     if "(){}[],;".chars.contains?(c)
@@ -263,7 +303,7 @@ module Markdown.Highlight do
             "if", "elif", "else", "then", "unless", "trait", "foul", "implement",
             "main", "static", "using", "module", "in", "loop", "receive", "spawn",
             "where", "while", "for", "break", "next", "begin", "fn", "and", "or",
-            "not", "as", "is", "with", "from", "into", "serving", "slot", "compiled",
+            "not", "as", "is", "with", "from", "serving", "slot", "compiled", "distinct", "new",
             "after", "capability", "export", "final", "private", "public", "rescue",
             "this", "timeout", "try", "trying", "when"]
   end
