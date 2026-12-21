@@ -3,10 +3,10 @@
 package "embed" do
   version("0.1.0")
   description("Markdown example: compile a .md file into the binary with Kex.embed")
-  kex(">= 0.4.0-beta.2")
+  kex(">= 0.4.0-rc.6")
   license("MIT")
 
-  entrypoint("src/main.kex")
+  target("embed", entrypoint: "src/main.kex", default: true)
 
   tey("markdown", workspace: true)
 end
