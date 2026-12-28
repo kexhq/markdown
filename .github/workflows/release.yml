@@ -11,47 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Same toolchain-from-source approach as ci.yml (see its comments):
-      # the newest released Tey/Kex predates what this package and its
-      # sibling packages in kexhq actually run on.
-      - name: Check out Kex
-        uses: actions/checkout@v4
-        with:
-          repository: kexhq/kex
-          ref: main
-          path: kex-src
-
-      # Ubuntu 24.04's erlang-base is OTP 25, and Kex needs OTP 27+ (its
-      # CMakeLists refuses older), so Erlang comes from setup-beam, as in
-      # kexhq/kex's own CI.
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "27"
-
-      - name: Install Kex build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake libgmp-dev libpcre2-dev libreadline-dev \
-            libssl-dev libboost-context-dev
-
-      - name: Build Kex and Tey
-        working-directory: kex-src
-        run: |
-          cmake -B build -G "Unix Makefiles" -DKEX_BOOST_STATIC=ON
-          cmake --build build --parallel 2
-          make build-tey
-          make tey-run
-
-      - name: Put a `tey` wrapper on PATH
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          cat > "$HOME/.local/bin/tey" <<WRAP
-          #!/bin/sh
-          export TEY_ERL="$(command -v erl)"
-          exec "$GITHUB_WORKSPACE/kex-src/tey-run" "\$@"
-          WRAP
-          chmod +x "$HOME/.local/bin/tey"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: kexhq/setup-tey@v1
 
       # The tag is the release Tey resolves (`tag: "~> 0.1"` in a consumer's
       # package.kex) — package.kex's version() is what `tey list`/error
